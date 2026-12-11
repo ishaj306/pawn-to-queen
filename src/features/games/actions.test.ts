@@ -73,6 +73,8 @@ vi.mock("@/supabase/read", () => ({ createReadClient: () => h.readSpy() }));
 
 import { createGame, getGames, deleteGame } from "./actions";
 
+const GAME_ID = "3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f";
+
 const authMock = h.authMock;
 const recorded = h.recorded;
 const adminSpy = h.adminSpy;
@@ -111,7 +113,7 @@ describe("auth gate — no signed-in user", () => {
   });
 
   it("deleteGame refuses without hitting the DB", async () => {
-    const res = await deleteGame("g1");
+    const res = await deleteGame(GAME_ID);
     expect(res.success).toBe(false);
     expect(adminSpy).not.toHaveBeenCalled();
   });
@@ -141,10 +143,16 @@ describe("user scoping — signed-in user", () => {
   });
 
   it("deleteGame scopes the delete to both id and user_id", async () => {
-    await deleteGame("g1");
+    await deleteGame(GAME_ID);
     const eqCalls = recorded.filter((r) => r.method === "eq");
-    expect(eqCalls).toContainEqual({ method: "eq", args: ["id", "g1"] });
+    expect(eqCalls).toContainEqual({ method: "eq", args: ["id", GAME_ID] });
     expect(eqCalls).toContainEqual({ method: "eq", args: ["user_id", "user_abc"] });
+  });
+
+  it("deleteGame rejects a malformed id without touching the DB", async () => {
+    const res = await deleteGame("not-a-uuid");
+    expect(res.success).toBe(false);
+    expect(adminSpy).not.toHaveBeenCalled();
   });
 
   it("createGame rejects input that fails validation before writing", async () => {

@@ -6,7 +6,7 @@ import { updateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/supabase/admin";
 import { createReadClient } from "@/supabase/read";
 import { userTag } from "@/lib/cache-tags";
-import { journalSchema, firstIssue } from "@/lib/validation";
+import { journalSchema, rowIdSchema, firstIssue } from "@/lib/validation";
 import type { JournalRow, JournalKind, JournalMood } from "@/types/database";
 
 // ─────────────────────────────────────────────────────────────
@@ -81,6 +81,7 @@ export async function getJournalEntries(): Promise<JournalRow[]> {
 export async function deleteJournalEntry(id: string) {
   const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Not signed in." };
+  if (!rowIdSchema.safeParse(id).success) return { success: false as const, error: "Invalid id." };
 
   const supabase = createAdminClient();
   const { error } = await supabase

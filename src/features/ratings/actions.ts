@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/supabase/admin";
 import { createReadClient } from "@/supabase/read";
 import { userTag } from "@/lib/cache-tags";
-import { ratingEntrySchema, firstIssue } from "@/lib/validation";
+import { ratingEntrySchema, rowIdSchema, firstIssue } from "@/lib/validation";
 import { recomputeGoals } from "@/features/goals/actions";
 import type { RatingFormat, FormatRatings, Database } from "@/types/database";
 
@@ -187,6 +187,8 @@ export async function toggleStarEntry(id: string, isStarred: boolean) {
   if (!userId) {
     return { success: false as const, error: "Not signed in." };
   }
+  if (!rowIdSchema.safeParse(id).success) return { success: false as const, error: "Invalid id." };
+  if (typeof isStarred !== "boolean") return { success: false as const, error: "Invalid value." };
 
   try {
     const supabase = createAdminClient();
@@ -212,6 +214,7 @@ export async function deleteRatingEntry(id: string) {
   if (!userId) {
     return { success: false as const, error: "Not signed in." };
   }
+  if (!rowIdSchema.safeParse(id).success) return { success: false as const, error: "Invalid id." };
 
   try {
     const supabase = createAdminClient();
