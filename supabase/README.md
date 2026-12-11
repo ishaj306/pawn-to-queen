@@ -12,8 +12,11 @@ runner wired up yet, so paste each file into the SQL editor manually.
 | `migrations/0003_clerk_user_id.sql` | Switches `user_id` columns from `uuid` to `text` (Clerk uses string IDs), drops the FK to `auth.users`, drops old policies. **Destructive — truncates data.** |
 | `migrations/0004_daily_aggregates.sql` | Adds the `get_user_daily_aggregates(user_id, start, end)` SQL function — replaces "fetch every row and aggregate in JS" for `/calendar` and `/stats`. |
 | `migrations/0005_clerk_jwt_rls.sql` | Restores user-scoped RLS policies using `auth.jwt() ->> 'sub'` (the Clerk user id). Requires a Clerk JWT template (see below). |
+| `migrations/0006_profile_format_ratings.sql` | Adds per-format current/peak ratings to `profiles`. |
+| `migrations/0007_game_source.sql` | Adds `source` / `external_id` to `games` plus a unique index so Chess.com / Lichess imports are idempotent. |
+| `migrations/0008_lock_down_daily_aggregates.sql` | Revokes `EXECUTE` on `get_user_daily_aggregates` from `public` / `anon` / `authenticated`. The function is `SECURITY DEFINER` and takes a user id argument, so without this anyone with the public anon key could read another user's daily activity via PostgREST RPC. Non-destructive. |
 
-Both files are **idempotent** — they use `if not exists` for tables and
+These migrations are **idempotent** (0003 is the exception: it truncates data) — they use `if not exists` for tables and
 columns, and `drop policy if exists` + `create policy` for policies, so
 you can re-run them safely.
 
