@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
 import { motion } from "framer-motion";
-import { LogOut, Trash2, Loader2 } from "lucide-react";
+import { LogOut, Trash2, Loader2, Download } from "lucide-react";
 
 import { getProfile, updateProfile } from "@/features/profile/actions";
+import { deleteAccountData, exportAccountData } from "@/features/account/actions";
+import { exportFileName } from "@/lib/account";
 import { ConnectedPlatforms } from "@/components/settings/connected-platforms";
 import type { ProfileRow } from "@/types/database";
 
@@ -29,6 +31,9 @@ export default function SettingsPage() {
   const [signingOut, setSigningOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
   useEffect(() => {
@@ -60,14 +65,50 @@ export default function SettingsPage() {
     router.refresh();
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const res = await exportAccountData();
+      if (!res.success) {
+        setExportError(res.error);
+        return;
+      }
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = exportFileName(res.data.exported_at);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("export data error", err);
+      setExportError("Could not export your data. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!user) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
+      // Erase the Postgres rows first — Clerk deletion does not cascade
+      // into Supabase, so doing it the other way round would orphan data.
+      const res = await deleteAccountData();
+      if (!res.success) {
+        setDeleteError(res.error);
+        setDeleting(false);
+        return;
+      }
       await user.delete();
       router.push("/");
     } catch (err) {
       console.error("delete account error", err);
+      setDeleteError("Something went wrong while closing your account. Try again.");
       setDeleting(false);
     }
   };
@@ -171,6 +212,24 @@ export default function SettingsPage() {
                 )}
                 Sign Out
               </button>
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={exporting}
+                className="inline-flex items-center gap-2 bg-white text-emerald border border-emerald/40 px-5 py-2.5 text-[12px] tracking-[0.24em] uppercase hover:bg-emerald/5 disabled:opacity-60 transition-colors rounded-sm"
+              >
+                {exporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                Export My Data
+              </button>
+            </div>
+            <div aria-live="polite">
+              {exportError && (
+                <p className="font-serif-quote italic text-[13px] text-destructive">{exportError}</p>
+              )}
             </div>
           </Section>
         </FadeUp>
@@ -221,6 +280,11 @@ export default function SettingsPage() {
                   >
                     Cancel
                   </button>
+                </div>
+                <div aria-live="polite">
+                  {deleteError && (
+                    <p className="font-serif-quote italic text-[13px] text-destructive">{deleteError}</p>
+                  )}
                 </div>
               </div>
             )}
