@@ -104,6 +104,19 @@ function chessFormat(timeClass: string): RatingFormat | null {
   }
 }
 
+// The archive list comes back from Chess.com as absolute URLs that we
+// then fetch server-side. Only follow URLs on the Chess.com API host so a
+// malformed/hostile response can't steer the server at other hosts.
+function isChessComArchiveUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "api.chess.com";
+  } catch {
+    return false;
+  }
+}
+
 // ─── Chess.com ───────────────────────────────────────────────
 async function fetchChessCom(username: string): Promise<SourceResult> {
   const u = username.trim().toLowerCase();
@@ -128,7 +141,7 @@ async function fetchChessCom(username: string): Promise<SourceResult> {
     // Pull the two most recent monthly archives (covers month boundaries).
     const archRes = await fetch(`${base}/games/archives`, { headers: CHESS_HEADERS, cache: "no-store" });
     if (!archRes.ok) return { games: [], ratings, error: "Chess.com is unavailable right now." };
-    const archives: string[] = (await archRes.json())?.archives ?? [];
+    const archives: string[] = ((await archRes.json())?.archives ?? []).filter(isChessComArchiveUrl);
 
     const raw: Record<string, unknown>[] = [];
     for (const url of archives.slice(-2)) {
@@ -443,6 +456,10 @@ export async function syncExternalGames(): Promise<SyncSummary> {
 // saved usernames, whether the games columns exist, and how many games each
 // platform actually returns. Delete once sync is confirmed working.
 export async function debugSync() {
+  // Exported from a "use server" module, so guard here as well as in the
+  // /api/sync-debug route — diagnostics must never run in production.
+  if (process.env.NODE_ENV === "production") return { ok: false, reason: "Not available." };
+
   const { userId } = await auth();
   if (!userId) return { ok: false, reason: "Not signed in — open this while logged in." };
 

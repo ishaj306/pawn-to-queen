@@ -6,7 +6,7 @@ import { updateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/supabase/admin";
 import { createReadClient } from "@/supabase/read";
 import { userTag } from "@/lib/cache-tags";
-import { studySchema, firstIssue } from "@/lib/validation";
+import { studySchema, rowIdSchema, firstIssue } from "@/lib/validation";
 import { recomputeGoals } from "@/features/goals/actions";
 import type { StudySessionRow, StudyKind } from "@/types/database";
 
@@ -83,6 +83,7 @@ export async function getStudySessions(): Promise<StudySessionRow[]> {
 export async function deleteStudySession(id: string) {
   const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Not signed in." };
+  if (!rowIdSchema.safeParse(id).success) return { success: false as const, error: "Invalid id." };
 
   const supabase = createAdminClient();
   const { error } = await supabase

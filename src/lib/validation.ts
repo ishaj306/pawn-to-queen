@@ -96,17 +96,49 @@ export const studySchema = z.object({
 });
 
 // ─── profiles ────────────────────────────────────────────────
+// Chess.com / Lichess handles are letters, digits, "_" and "-". They are
+// interpolated into outbound API URLs during import, so reject anything
+// else up front. Empty string clears the handle.
+const platformHandle = z
+  .string()
+  .trim()
+  .max(50, "Keep this under 50 characters.")
+  .regex(/^[A-Za-z0-9_-]*$/, "Usernames can only contain letters, numbers, - and _.")
+  .optional()
+  .nullable();
+
 export const profileSchema = z.object({
   full_name: shortText(80),
   primary_format: ratingFormat.optional(),
   username: z.string().trim().min(3, "At least 3 characters.").max(30, "At most 30 characters.").regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers and underscores only.").optional().nullable(),
   target_rating: z.number().int().min(100).max(3500).optional(),
-  chess_com_username: shortText(50),
-  lichess_username: shortText(50),
+  chess_com_username: platformHandle,
+  lichess_username: platformHandle,
   bio: shortText(500),
   notify_email: z.boolean().optional(),
   notify_push: z.boolean().optional(),
 });
+
+// ─── row ids / mutation params ───────────────────────────────
+// Every table keys rows by a v4 UUID. Validating before the query keeps
+// malformed ids from surfacing raw Postgres cast errors to the client.
+export const rowIdSchema = z.uuid("Invalid id.");
+
+export const goalProgressSchema = z.object({
+  id: rowIdSchema,
+  current_value: z.number().int("Whole numbers only.").min(0).max(1000000),
+});
+
+// Date window for the daily-aggregates RPC. Bounded so a single call
+// can't ask Postgres to generate_series over centuries.
+export const MAX_AGGREGATE_DAYS = 400;
+export const dateWindowSchema = z
+  .object({ start: isoDate, end: isoDate })
+  .refine(({ start, end }) => start <= end, "Start date must be before end date.")
+  .refine(({ start, end }) => {
+    const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
+    return Number.isFinite(days) && days <= MAX_AGGREGATE_DAYS;
+  }, `Date window must be at most ${MAX_AGGREGATE_DAYS} days.`);
 
 // ─── helper ──────────────────────────────────────────────────
 // Turn a ZodError into the single friendliest message for our

@@ -52,7 +52,7 @@ to Postgres with proper auth, RLS, and per-user data isolation.
 | **Statistics** | Week / Month / Year toggle, rating trajectory + games × puzzles bars + top openings + insights |
 | **Calendar** | Full 53-week year heatmap, click any day to see what happened (games, puzzles, study, journal, rating delta) |
 | **Profile** | Avatar, Pawn→Queen journey rendered as your level, editable form (name, target rating, Chess.com / Lichess handles, bio) |
-| **Settings** | Notification toggles wired to DB, sign-out, danger-zone delete account (two-step confirm) |
+| **Settings** | Notification toggles wired to DB, sign-out, one-click JSON export of all your data, danger-zone delete account (two-step confirm; erases every Postgres row before removing the Clerk user) |
 
 ## 🎨 Design system
 
@@ -141,6 +141,10 @@ surfaces only — the protected dashboard never gets indexed.
    - `0001_initial_schema.sql` — creates all 8 tables + indexes
    - `0002_rls_policies.sql` — owner-only policies
    - `0003_clerk_user_id.sql` — switches `user_id` columns to `text` (Clerk uses string IDs)
+   - `0004` … `0008` — daily-aggregates function, Clerk-JWT RLS policies,
+     per-format ratings, import dedup columns, and the lock-down of the
+     aggregates RPC. See [`supabase/README.md`](supabase/README.md) for
+     what each one does.
 
 4. Configure Clerk:
    - Dashboard → **Configure → Customization → Paths** — set sign-in to `/login`,
@@ -174,21 +178,23 @@ src/
 │   │                             # Per-feature modals
 │   └── ui/                       # base-ui shadcn primitives
 ├── features/                     # Server actions, one folder per domain
-│   ├── auth/, ratings/, games/, puzzles/, goals/,
-│   │   journal/, study/, achievements/, profile/
+│   ├── account/, auth/, ratings/, games/, puzzles/, goals/,
+│   │   journal/, study/, achievements/, profile/, import/
 ├── lib/
 │   ├── achievements.ts           # Pure unlock logic
 │   ├── rating-format.ts          # Format encoder/decoder
 │   └── utils.ts
 ├── store/                        # Zustand
-├── supabase/                     # Server, admin, browser clients
+├── supabase/                     # Service-role admin, Clerk-JWT user, and read-selector clients
 ├── types/database.ts             # Hand-typed schema
 └── utils/stats.ts                # titleFor, TITLE_JOURNEY, RATING_MILESTONES
 supabase/
 ├── migrations/
 │   ├── 0001_initial_schema.sql
 │   ├── 0002_rls_policies.sql
-│   └── 0003_clerk_user_id.sql
+│   ├── 0003_clerk_user_id.sql
+│   ├── …
+│   └── 0008_lock_down_daily_aggregates.sql
 └── README.md
 ```
 

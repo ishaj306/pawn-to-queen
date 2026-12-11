@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 
 import { createAdminClient } from "@/supabase/admin";
 import { userTag } from "@/lib/cache-tags";
+import { dateWindowSchema } from "@/lib/validation";
 
 // ─────────────────────────────────────────────────────────────────
 //  Activity aggregates — replaces "fetch all rows, aggregate in JS"
@@ -27,6 +28,10 @@ export async function getDailyAggregates(
 ): Promise<DailyAggregate[]> {
   const { userId } = await auth();
   if (!userId) return [];
+
+  // Server actions are public endpoints — bound the window before it
+  // reaches generate_series (and the cache key).
+  if (!dateWindowSchema.safeParse({ start: startDate, end: endDate }).success) return [];
 
   // We tag by every resource the function touches. ANY write to those
   // tables busts this aggregate cache. Cache key includes the date

@@ -6,6 +6,7 @@ import { updateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/supabase/admin";
 import { createReadClient } from "@/supabase/read";
 import { userTag } from "@/lib/cache-tags";
+import { BADGE_KEYS } from "@/lib/achievements";
 import type { AchievementRow } from "@/types/database";
 
 // ─────────────────────────────────────────────────────────────
@@ -43,6 +44,9 @@ export async function getAchievements(): Promise<AchievementRow[]> {
 export async function unlockAchievement(key: string) {
   const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Not signed in." };
+  if (typeof key !== "string" || !BADGE_KEYS.has(key)) {
+    return { success: false as const, error: "Unknown achievement." };
+  }
 
   const supabase = createAdminClient();
   // unique (user_id, key) — collisions are ignored.
@@ -61,6 +65,12 @@ export async function unlockAchievement(key: string) {
 export async function unlockMany(keys: string[]) {
   const { userId } = await auth();
   if (!userId) return { success: false as const, error: "Not signed in." };
+  if (!Array.isArray(keys)) return { success: false as const, error: "Invalid input." };
+
+  // Keys arrive from the client, so only accept catalogued badge keys
+  // (deduplicated). This keeps arbitrary strings out of the table and
+  // bounds the write to the size of the catalog.
+  keys = Array.from(new Set(keys.filter((k) => typeof k === "string" && BADGE_KEYS.has(k))));
   if (keys.length === 0) return { success: true as const, unlocked: 0 };
 
   const supabase = createAdminClient();
@@ -78,5 +88,6 @@ export async function unlockMany(keys: string[]) {
   const { error } = await supabase.from("achievements").insert(rows);
   if (error) return { success: false as const, error: error.message };
 
+  updateTag(userTag(userId, "achievements"));
   return { success: true as const, unlocked: fresh.length };
 }

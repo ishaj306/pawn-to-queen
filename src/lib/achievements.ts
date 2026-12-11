@@ -53,6 +53,9 @@ export const BADGES: Badge[] = [
   { key: "journal_50",    name: "The Annotator",    description: "Fifty journal entries.",          piece: "♕", group: "journal", threshold: 50 },
 ];
 
+// Every valid badge key — the server uses this to reject unknown keys.
+export const BADGE_KEYS: ReadonlySet<string> = new Set(BADGES.map((b) => b.key));
+
 export interface EvalInput {
   ratings: RatingEntryRow[];
   puzzles: PuzzleRow[];

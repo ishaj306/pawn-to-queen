@@ -82,8 +82,8 @@ export default function PrivacyPage() {
         <Section title="Your rights">
           <ul>
             <li>
-              <b>Export</b> — every table in your account is a simple Postgres
-              row. Email the maintainer and we&apos;ll send a JSON dump.
+              <b>Export</b> — Settings → Account → Export My Data downloads
+              every row in your account as a single JSON file.
             </li>
             <li>
               <b>Delete</b> — Settings → Danger Zone → Delete Account. This
